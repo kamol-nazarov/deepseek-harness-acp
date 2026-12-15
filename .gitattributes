@@ -1,0 +1,2 @@
+# Keep source files and the CLI shebang in the checkout's original LF format.
+* text=auto eol=lf

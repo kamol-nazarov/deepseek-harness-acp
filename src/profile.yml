@@ -1,0 +1,16 @@
+# Per-launch overlay only. Keep Harness's own provider, permission policy,
+# filesystem, shell, approval service and SDK session lifecycle.
+- id: plan-mode
+  disabled: true
+- id: tool-ask-user
+  disabled: true
+- id: tool-schedule
+  disabled: true
+- id: schedule
+  disabled: true
+- id: tool-subagent
+  disabled: true
+- id: tool-subagent-fork
+  disabled: true
+- id: tool-subagent-control
+  disabled: true

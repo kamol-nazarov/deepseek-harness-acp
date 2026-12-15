@@ -1,0 +1,17 @@
+# Per-worker overlay. Ordinary sessions keep the delegation tools unmounted.
+- id: tool-subagent
+  disabled: false
+  config:
+    provider: spawn
+    toolName: subagent
+    modelSelection: false
+- id: tool-subagent-fork
+  disabled: false
+  config:
+    provider: fork
+    toolName: subagent_fork
+    modelSelection: false
+- id: tool-subagent-control
+  disabled: false
+  config:
+    interrupt: true

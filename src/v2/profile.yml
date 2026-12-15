@@ -1,0 +1,3 @@
+# The installed SDK's plan controller and review tool are enabled only in v2.
+- id: plan-mode
+  disabled: false

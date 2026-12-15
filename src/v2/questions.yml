@@ -1,0 +1,7 @@
+# Loaded only for a v2 client that declared capabilities.elicitation.form.
+# Pins the blocking tool: the SDK question bridge forwards no wait, so the
+# timed tool's pending questions could never be answered later.
+- id: tool-ask-user
+  disabled: false
+  config:
+    mode: legacy

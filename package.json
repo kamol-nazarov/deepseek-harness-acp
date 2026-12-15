@@ -1,0 +1,51 @@
+{
+  "name": "deepseek-harness-acp",
+  "version": "0.0.100",
+  "description": "Local ACP v2 and v1 stdio agent for DeepSeek Harness in T3 Code",
+  "license": "MIT",
+  "author": "kamol-nazarov",
+  "homepage": "https://github.com/kamol-nazarov/deepseek-harness-acp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kamol-nazarov/deepseek-harness-acp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kamol-nazarov/deepseek-harness-acp/issues"
+  },
+  "keywords": [
+    "acp",
+    "agent-client-protocol",
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "t3-code",
+    "stdio"
+  ],
+  "type": "module",
+  "files": [
+    "src/",
+    "assets/",
+    "docs/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "bin": {
+    "deepseek-harness-acp": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "print-config": "node src/cli.js --print-config",
+    "test": "node scripts/offline-tests.js --test-concurrency=3"
+  },
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "2.15.0",
+    "diff": "9.0.0"
+  },
+  "optionalDependencies": {
+    "node-win-x64": "24.24.0"
+  }
+}
