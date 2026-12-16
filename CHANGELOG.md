@@ -2,6 +2,25 @@
 
 All notable changes to **DeepSeek Harness ACP** are documented in this file.
 
+## [0.0.101] - 2026-12-16
+
+### Added
+
+- **Opt-in diagnostics log:** set `DSH_ACP_LOG` to an absolute file path to record redacted JSON Lines diagnostics: adapter and worker lifecycle, real causes behind generic client errors, and Harness worker stderr. It is off by default, never writes to stdout, and rotates at 5 MiB. See [Troubleshooting](docs/troubleshooting.md).
+- **`--doctor`:** read-only health check for Node, the Harness install, Harness home, billing latch, sign-in status, worker startup, audio, the session index and logging. It opens no session and calls no model.
+- **Continuous integration:** GitHub Actions run the offline suite on Windows, macOS and Linux, plus a daily canary against `@deepseek-ai/dsh@next` to catch Harness contract changes before users upgrade.
+
+### Changed
+
+- **Harness version range instead of an exact pin:** the adapter accepts `@deepseek-ai/dsh` from `0.3.0-rc.2` through `0.3.x` and checks that every internal Harness package it loads still resolves. It keeps searching other install locations past an incompatible one, and errors now name the version found. Set `DSH_ACP_ALLOW_UNTESTED_DSH=1` to try a build outside the range.
+- `--print-config` shows the installed Harness version and marks untested builds.
+- The account sign-in helper reports the installed Harness version to DeepSeek instead of the tested one.
+
+### Fixed
+
+- A Windows-only test flake where rewriting the test credentials file failed with `EPERM` while the status helper still had it open.
+- The offline test suite now passes on macOS and Linux (owner-only test credentials, resolved `/var/tmp` paths) and on Windows checkouts that sit on a different drive from the user profile.
+
 ## [0.0.100] - 2026-12-14
 
 Initial public release.

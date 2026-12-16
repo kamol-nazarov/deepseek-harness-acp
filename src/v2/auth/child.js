@@ -2,10 +2,10 @@
 // credential and account plugins and nothing else. Keys, tokens, codes and
 // PKCE secrets stay inside those plugins. This file only handles presence
 // flags, the public authorization link and the outcome.
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { DSH_VERSION, fromHarness } from '../../installation.js';
+import { fromHarness } from '../../installation.js';
 
 const [, , manifest, action] = process.argv;
 
@@ -89,7 +89,7 @@ async function openAccount() {
   await mount('dsh-authorization', config.authorization);
   await mount('dsh-deepseek-account', config['deepseek-account']);
   const client = {
-    version: DSH_VERSION,
+    version: JSON.parse(readFileSync(manifest, 'utf8')).version,
     locale: Intl.DateTimeFormat().resolvedOptions().locale,
     timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
   };

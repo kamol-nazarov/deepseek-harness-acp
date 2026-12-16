@@ -2,6 +2,7 @@ import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { RequestError } from '@agentclientprotocol/sdk';
 import { fromHarness } from './installation.js';
+import { log, redact } from './log.js';
 import { admitRoute } from './v2/auth/billing.js';
 
 export const MODEL = 'deepseek-flash';
@@ -40,12 +41,22 @@ export class Harness {
     if (this.#closing) throw new Error('Closed during startup');
     const args = config ? [manifest, 'v2', ...(questions ? ['questions'] : []),
       ...(config.teamwork === true ? ['teamwork'] : [])] : [manifest];
+    const watchStderr = log.enabled;
     const child = this.#child = fork(new URL('./worker.js', import.meta.url), args, {
       // Explicit, so that the child gets exactly what this process uses as its environment.
-      cwd, env: process.env, windowsHide: true, execArgv: [], stdio: ['pipe', 'pipe', 'ignore', 'ipc'],
+      cwd, env: process.env, windowsHide: true, execArgv: [],
+      stdio: ['pipe', 'pipe', watchStderr ? 'pipe' : 'ignore', 'ipc'],
     });
+    log.info('worker/spawn', {
+      sessionId: this.#sessionId, pid: child.pid, v2: !!config, questions: !!config && questions,
+      teamwork: config?.teamwork === true,
+    });
+    if (watchStderr && child.stderr) this.#watchStderr(child);
     const rpc = this.#rpc = new JsonRpcLineTransport(child.stdout, child.stdin);
-    this.#closed = new Promise(resolve => child.once('close', () => {
+    this.#closed = new Promise(resolve => child.once('close', (code, signal) => {
+      log.info('worker/exit', {
+        sessionId: this.#sessionId, pid: child.pid, code, signal, expected: !!this.#closing,
+      });
       rpc.close();
       for (const control of this.#controls.values()) control.reject(new Error('Worker closed'));
       resolve();
@@ -54,11 +65,17 @@ export class Harness {
     child.on('message', reply => {
       if (reply?.type !== 'control') return;
       const control = this.#controls.get(reply.key);
+      if (!control) return;
       // The worker answered, so it is still in a known state.
-      if (reply.failed) control?.reject(Object.assign(new Error('Worker operation failed'), { reported: true }));
-      else control?.resolve(reply.result);
+      if (reply.failed) {
+        control.summary = reply.error;
+        control.reject(Object.assign(new Error('Worker operation failed'), { reported: true }));
+      } else control.resolve(reply.result);
     });
-    child.on('error', () => rpc.close());
+    child.on('error', error => {
+      log.error('worker/error', error, { sessionId: this.#sessionId, pid: child.pid });
+      rpc.close();
+    });
     child.stdin.on('error', () => rpc.close());
     rpc.onNotification((method, params) => {
       if (params.sessionId !== this.#sessionId) return;
@@ -78,20 +95,83 @@ export class Harness {
     rpc.start();
 
     const signal = AbortSignal.timeout(30_000);
-    const [ready] = await Promise.race([
-      once(child, 'message', { signal }),
-      this.#closed.then(() => { throw new Error('Harness exited during startup'); }),
-    ]);
-    if (ready?.type !== 'ready' || !['deepseek-account', 'deepseek-official'].includes(ready.provider)) {
-      throw new Error('Missing live plugin or unknown model route');
+    const pid = child.pid;
+    let ready;
+    try {
+      [ready] = await Promise.race([
+        once(child, 'message', { signal }),
+        this.#closed.then(() => { throw new Error('Harness exited during startup'); }),
+      ]);
+      if (ready?.type !== 'ready' || !['deepseek-account', 'deepseek-official'].includes(ready.provider)) {
+        throw new Error('Missing live plugin or unknown model route');
+      }
+      // Before any prompt can run. Throws for a route that the user has not approved.
+      admitRoute(manifest, ready.provider);
+      const result = await rpc.request('initialize', {
+        cwd, provider: ready.provider, model: config?.model ?? MODEL, approvalRequests: true,
+        ...(config && { reasoningEffort: config.thought_level, capabilities: { userQuestions: true } }),
+      }, signal);
+      if (result?.serverInfo?.name !== 'deepseek-harness-sdk-runtime') throw new Error('Unexpected runtime');
+    } catch (error) {
+      const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+      log.error('worker/startup-failed', error, {
+        sessionId: this.#sessionId, pid, ...(timeout && { reason: 'timeout' }),
+        ...(ready?.provider && { provider: ready.provider }),
+      });
+      throw error;
     }
-    // Before any prompt can run. Throws for a route that the user has not approved.
-    admitRoute(manifest, ready.provider);
-    const result = await rpc.request('initialize', {
-      cwd, provider: ready.provider, model: config?.model ?? MODEL, approvalRequests: true,
-      ...(config && { reasoningEffort: config.thought_level, capabilities: { userQuestions: true } }),
-    }, signal);
-    if (result?.serverInfo?.name !== 'deepseek-harness-sdk-runtime') throw new Error('Unexpected runtime');
+  }
+
+  // Harness prints diagnostics to stderr. Keep a bounded, redacted copy in the
+  // log so a failed worker can be understood without the client seeing it.
+  #watchStderr(child) {
+    const sessionId = this.#sessionId;
+    const pid = child.pid;
+    const maxLine = 2000;
+    const maxLines = 200;
+    let pending = '';
+    let skipping = false;
+    let lines = 0;
+    let marked = false;
+    const emit = raw => {
+      if (lines >= maxLines) {
+        if (!marked) {
+          marked = true;
+          log.warn('worker/stderr', { sessionId, pid, line: '[truncated]', truncated: true });
+        }
+        return;
+      }
+      lines++;
+      const text = redact(raw);
+      log.warn('worker/stderr', { sessionId, pid, line: text.length > maxLine ? text.slice(0, maxLine) : text });
+    };
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('error', () => {});
+    child.stderr.on('data', chunk => {
+      let text = pending + chunk;
+      while (text.length) {
+        const at = text.indexOf('\n');
+        if (skipping) {
+          if (at < 0) { text = ''; break; }
+          skipping = false;
+          text = text.slice(at + 1);
+          continue;
+        }
+        if (at < 0) break;
+        emit(text.slice(0, at).replace(/\r$/, ''));
+        text = text.slice(at + 1);
+      }
+      if (!skipping && text.length > maxLine) {
+        emit(text.slice(0, maxLine));
+        skipping = true;
+        text = '';
+      }
+      pending = text;
+    });
+    child.stderr.on('end', () => {
+      if (pending && !skipping) emit(pending.replace(/\r$/, ''));
+      pending = '';
+    });
   }
 
   // Opens the native session and applies the session's complete setup. Resolves
@@ -135,12 +215,18 @@ export class Harness {
     if (!this.#child?.connected) throw new Error('Harness unavailable');
     const key = ++this.#nextKey;
     const control = Promise.withResolvers();
-    this.#controls.set(key, control);
-    const guard = setTimeout(() => control.reject(new Error('Worker timed out')), 30_000);
+    const entry = Object.assign(control, { action, summary: undefined });
+    this.#controls.set(key, entry);
+    const guard = setTimeout(() => control.reject(Object.assign(new Error('Worker timed out'), { timeout: true })), 30_000);
     try {
       this.#child.send({ type: 'control', key, action, sessionId: this.#sessionId, ...params },
         error => { if (error) control.reject(error); });
       return await control.promise;
+    } catch (error) {
+      log.error(error?.timeout ? 'worker/control-timeout' : 'worker/control-failed', entry.summary ?? error, {
+        sessionId: this.#sessionId, pid: this.#child?.pid, action,
+      });
+      throw error;
     } finally {
       clearTimeout(guard);
       this.#controls.delete(key);

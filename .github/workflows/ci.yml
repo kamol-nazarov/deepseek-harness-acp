@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: 24
+          - os: windows-latest
+            node: 24
+          - os: macos-latest
+            node: 24
+          - os: ubuntu-latest
+            node: 26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install dependencies
+        shell: bash
+        run: npm ci
+      - name: Install pinned DeepSeek Harness
+        shell: bash
+        run: |
+          VERSION="$(node --input-type=module -e "import { DSH_VERSION } from './src/installation.js'; console.log(DSH_VERSION);")"
+          echo "Installing @deepseek-ai/dsh@$VERSION"
+          npm install -g "@deepseek-ai/dsh@$VERSION"
+      - name: Print adapter configuration
+        shell: bash
+        run: node src/cli.js --print-config
+      - name: Run tests
+        shell: bash
+        run: npm test
+
+  package:
+    name: Package checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        shell: bash
+        run: npm ci
+      - name: Check CLI commands
+        shell: bash
+        run: |
+          node src/cli.js --version
+          node src/cli.js --help
+      - name: Syntax-check source files
+        shell: bash
+        run: |
+          find src -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
+      - name: Check packed files
+        shell: bash
+        run: |
+          npm pack --dry-run --json > pack.json
+          node -e '
+          const { readFileSync } = require("node:fs");
+          const packed = JSON.parse(readFileSync(0, "utf8"));
+          const files = new Set(packed[0].files.map(({ path }) => path));
+          const unexpected = [...files].filter(path => /^(?:test|fixtures|scripts)\//.test(path));
+          const missing = ["src/cli.js", "README.md"].filter(path => !files.has(path));
+          if (unexpected.length || missing.length) {
+            console.error("Unexpected package contents", { unexpected, missing });
+            process.exit(1);
+          }
+          console.log("Packed " + files.size + " files with no test, fixtures or scripts paths.");
+          ' < pack.json

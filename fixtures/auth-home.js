@@ -1,7 +1,23 @@
 // A disposable Harness home for the account tests. Every value in it is made up.
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { environment, scratch as root } from './isolated.js';
+
+// On Windows, replacing a file fails while another process briefly has it open.
+// Back off for a few seconds before letting a lasting failure through.
+const transient = new Set(['EPERM', 'EBUSY', 'EACCES']);
+async function renameOver(source, target) {
+  for (let wait = 25, deadline = Date.now() + 3_000;; wait = Math.min(wait * 2, 200)) {
+    try {
+      await rename(source, target);
+      return;
+    } catch (error) {
+      if (!transient.has(error?.code) || Date.now() >= deadline) throw error;
+    }
+    await delay(wait);
+  }
+}
 
 export const key = 'synthetic-api-key-5d1f';
 export const token = 'synthetic-account-token-93be';
@@ -36,8 +52,10 @@ export async function accountHome(t) {
   const write = async (name, content) => {
     await mkdir(home, { recursive: true });
     // Harness replaces the whole file as well.
-    await writeFile(join(dir, 'next'), content);
-    await rename(join(dir, 'next'), join(home, name));
+    // Owner-only, as Harness writes it. On macOS and Linux credentials-local
+    // refuses a credentials file that its group or others can read.
+    await writeFile(join(dir, 'next'), content, { mode: 0o600 });
+    await renameOver(join(dir, 'next'), join(home, name));
   };
   return {
     home,

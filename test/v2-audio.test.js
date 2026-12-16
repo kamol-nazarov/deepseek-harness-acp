@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { link, mkdir, mkdtemp, open, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir, userInfo } from 'node:os';
-import { delimiter, dirname, join, relative } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, relative } from 'node:path';
 import { after, test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
@@ -110,16 +110,25 @@ test('an ffmpeg that belongs to the workspace is never used', async () => {
   }
   await symlink(planted, disguised, 'junction');
   // Relative entries lead somewhere else in every folder, even when a program is there.
-  const loose = relative(process.cwd(), nearby);
-  await stat(join(loose, name));
-  await withEnv({ PATH: ['', '.', loose, planted, disguised, installed].join(delimiter) }, async () => {
-    assert.equal(ffmpeg(workspace), join(installed, name));
-    // It is only an ordinary program to a session somewhere else.
-    assert.equal(ffmpeg(installed), join(planted, name));
-    await withEnv({ PATH: [planted, disguised].join(delimiter) }, () => assert.equal(ffmpeg(workspace), undefined));
-    // A session on the user's whole folder can still use the programs installed there.
-    await withEnv({ USERPROFILE: workspace, HOME: workspace }, () => assert.equal(ffmpeg(workspace), join(planted, name)));
-  });
+  // Work from scratch: across drives, as on CI's D: checkout, relative() returns an
+  // absolute path, and this entry must really be relative.
+  const cwd = process.cwd();
+  process.chdir(scratch);
+  try {
+    const loose = relative(scratch, nearby);
+    assert.ok(!isAbsolute(loose));
+    await stat(join(loose, name));
+    await withEnv({ PATH: ['', '.', loose, planted, disguised, installed].join(delimiter) }, async () => {
+      assert.equal(ffmpeg(workspace), join(installed, name));
+      // It is only an ordinary program to a session somewhere else.
+      assert.equal(ffmpeg(installed), join(planted, name));
+      await withEnv({ PATH: [planted, disguised].join(delimiter) }, () => assert.equal(ffmpeg(workspace), undefined));
+      // A session on the user's whole folder can still use the programs installed there.
+      await withEnv({ USERPROFILE: workspace, HOME: workspace }, () => assert.equal(ffmpeg(workspace), join(planted, name)));
+    });
+  } finally {
+    process.chdir(cwd);
+  }
 });
 
 test('an M4A index moves ahead of the sound and still points at it', () => {
