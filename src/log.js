@@ -5,12 +5,48 @@ import { fullyQualified } from './input.js';
 // absolute path. Logging is best effort and must never affect the ACP stream.
 const patterns = [
   [/sk-[A-Za-z0-9_-]{16,}/g, '[redacted]'],
-  [/Bearer\s+\S+/gi, '[redacted]'],
+  // Stops at quotes and backslashes, so "authorization":"Bearer …" keeps its closing quote.
+  [/(?:Bearer|Basic)\s+[^\s"'\\]+/gi, '[redacted]'],
   [/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[redacted]'],
-  // Also JSON or quoted forms such as "apiKey":"…", which Harness errors can quote.
-  [/(["']?)(api[_-]?key|token|secret|password|passwd|authorization|cookie)\1\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;}]+)/gi,
-    '$2=[redacted]'],
 ];
+// A credential name and its separator: key=…, key: …, "key":… and the same
+// with escaped quotes, as in JSON inside a JSON string (\"apiKey\":\"…\").
+const credential = /(\\*["']?)(api[_-]?key|token|secret|password|passwd|authorization|cookie)\1\s*[:=]\s*/gi;
+
+// Where the value that starts at `from` ends. A quoted value ends at the quote
+// that closes it at its own escape level. With k backslashes before the opening
+// quote, a run of r backslashes before a later quote closes it when
+// r % (2k + 2) === k. So \" inside "…" and \\\" inside \"…\" stay in the value.
+// An unclosed quote runs to the end of the text. An unquoted value ends at
+// whitespace or a separator.
+function valueEnd(text, from) {
+  // A scheme pattern may already have replaced the value, as in "Authorization: Bearer …".
+  if (text.startsWith('[redacted]', from)) return from + '[redacted]'.length;
+  const open = /^(\\*)(["'])/.exec(text.slice(from, from + 256));
+  if (!open) return from + /^[^\s,;&}\]]*/.exec(text.slice(from))[0].length;
+  const [prefix, slashes, quote] = open;
+  const level = slashes.length;
+  let run = 0;
+  for (let at = from + prefix.length; at < text.length; at++) {
+    if (text[at] === '\\') { run++; continue; }
+    if (text[at] === quote && run % (2 * level + 2) === level) return at + 1;
+    run = 0;
+  }
+  return text.length;
+}
+
+function redactCredentials(text) {
+  let out = '';
+  let last = 0;
+  credential.lastIndex = 0;
+  for (let match; (match = credential.exec(text));) {
+    const start = match.index;
+    const end = valueEnd(text, start + match[0].length);
+    out += text.slice(last, start) + match[2] + '=[redacted]';
+    last = credential.lastIndex = Math.max(end, start + match[0].length);
+  }
+  return out + text.slice(last);
+}
 // Values under these keys are dropped whole, whatever they look like. Exact
 // names only, so that counters such as inputTokens stay readable.
 const secretKeys = /^(?:authorization|cookie|set-cookie|password|passwd|secret|client[_-]?secret|token|access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|headers|env)$/i;
@@ -23,7 +59,9 @@ let disabled = false;
 
 function scrubString(text) {
   let out = String(text);
+  // Schemes first: otherwise "Authorization: Bearer x" would lose only "Bearer".
   for (const [pattern, replacement] of patterns) out = out.replace(pattern, replacement);
+  out = redactCredentials(out);
   return out.length > maxString ? out.slice(0, maxString - 3) + '...' : out;
 }
 

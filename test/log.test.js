@@ -122,6 +122,30 @@ test('redact scrubs credentials, truncates long strings and bounds error details
   assert.equal(redact(cyclic).self, '[circular]');
 });
 
+test('redact finds credentials in nested JSON, escaped quotes and auth headers, and keeps the rest', () => {
+  const nested = value => JSON.stringify(JSON.stringify(value));
+  const cases = [
+    // JSON inside a JSON string, as Harness stderr or an error message can carry it.
+    [nested({ apiKey: 'opaque-secret-value', ok: 1 }), ['opaque-secret-value'], ['ok']],
+    [JSON.stringify(nested({ password: 'tr1ple-level' })), ['tr1ple-level'], []],
+    // An escaped quote inside the value must not end it early.
+    [JSON.stringify({ password: 'abc"def-suffix', next: 'visible' }), ['def-suffix'], ['visible']],
+    [nested({ password: 'abc"def-suffix2', next: 'visible2' }), ['def-suffix2'], ['visible2']],
+    ['Authorization: Bearer tok-abc123 trailing', ['tok-abc123'], ['trailing']],
+    ['authorization: Basic dXNlcjpwYXNz next', ['dXNlcjpwYXNz'], ['next']],
+    [JSON.stringify({ authorization: 'Bearer tok-xyz', keep: 'me' }), ['tok-xyz'], ['keep', 'me']],
+    ["token='s3cr3t with space' after", ['s3cr3t', 'with space'], ['after']],
+    ['{"secret":"never-closed', ['never-closed'], []],
+    ['inputTokens: 512 outputTokens=40', [], ['inputTokens: 512', 'outputTokens=40']],
+  ];
+  for (const [input, hidden, kept] of cases) {
+    const out = redact(input);
+    for (const secret of hidden) assert.ok(!out.includes(secret), `${input} -> ${out}`);
+    for (const text of kept) assert.ok(out.includes(text), `${input} -> ${out}`);
+    assert.ok(!out.includes(']]'), `${input} -> ${out}`);
+  }
+});
+
 test('log rotates at the configured size and replaces the older backup', async t => {
   const dir = await tempDir(t);
   const file = join(dir, 'acp.log');
