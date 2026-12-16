@@ -52,7 +52,9 @@ export async function accountHome(t) {
   const write = async (name, content) => {
     await mkdir(home, { recursive: true });
     // Harness replaces the whole file as well.
-    await writeFile(join(dir, 'next'), content);
+    // Owner-only, as Harness writes it. On macOS and Linux credentials-local
+    // refuses a credentials file that its group or others can read.
+    await writeFile(join(dir, 'next'), content, { mode: 0o600 });
     await renameOver(join(dir, 'next'), join(home, name));
   };
   return {

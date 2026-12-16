@@ -15,7 +15,9 @@ const real = path => realpathSync.native(path);
 
 // Every test folder is directly in here. It is not a temp folder, because Harness
 // can always write to those.
-export const scratch = windows ? join(userInfo().homedir, '.cache', 'deepseek-harness-acp-tests') : '/var/tmp';
+// Physical, because the adapter reports real paths: on macOS /var/tmp is a link
+// to /private/var/tmp.
+export const scratch = windows ? join(userInfo().homedir, '.cache', 'deepseek-harness-acp-tests') : real('/var/tmp');
 
 // Rows for the cordis.patch.yml of a test home. The first two switch off Harness's
 // own routes to DeepSeek.

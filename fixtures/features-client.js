@@ -7,7 +7,8 @@ import { updates } from './v2-client.js';
 
 // Harness can always write to the workspace, /tmp and TEMP, which client.js puts
 // in the test's own folder. An extra root only means something outside of those.
-const outside = process.platform === 'win32' ? root : '/var/tmp';
+// Physical, like every path the adapter reports (macOS links /var/tmp to /private/var/tmp).
+const outside = process.platform === 'win32' ? root : realpathSync('/var/tmp');
 
 // v2-client.js binds one default session to each connection. These features need
 // setup parameters, several sessions per connection and restarts in one DSH_HOME.
