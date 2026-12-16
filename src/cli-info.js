@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DSH_VERSION, installation } from './installation.js';
+import { DSH_VERSION, InstallationError, installationInfo } from './installation.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -37,12 +37,15 @@ function resolveNode() {
 
 function checkHarness() {
   try {
-    const manifest = installation();
-    const root = dirname(manifest);
-    const bin = join(root, 'lib', 'bin.js');
-    return { ok: true, root, bin: existsSync(bin) ? bin : null };
+    const info = installationInfo();
+    const bin = join(info.root, 'lib', 'bin.js');
+    return { ok: true, ...info, bin: existsSync(bin) ? bin : null };
   } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+      candidates: error instanceof InstallationError ? error.candidates : [],
+    };
   }
 }
 
@@ -59,6 +62,7 @@ export function runCliCommand(args, cliUrl) {
       'Usage:',
       '  deepseek-harness-acp                 Start the ACP v2/v1 stdio server (for T3 Code / ACP clients)',
       '  deepseek-harness-acp --print-config  Print copy-pasteable T3 Code Local ACP settings and check setup',
+      '  deepseek-harness-acp --doctor        Check Harness, sign-in, worker startup, audio and logging',
       '  deepseek-harness-acp --version       Print adapter version',
       '  deepseek-harness-acp --help          Show this help message',
       '',
@@ -71,6 +75,15 @@ export function runCliCommand(args, cliUrl) {
     const nodeOk = nodeSupported(node.version);
     const currentNodeOk = nodeSupported(process.versions.node);
     const harness = checkHarness();
+    const harnessLines = harness.ok
+      ? [`  Harness CLI  : @deepseek-ai/dsh@${harness.version} - ${
+        harness.tested ? 'OK' : `OK (untested build; verified with ${DSH_VERSION})`} (${harness.root})`]
+      : [
+          '  Harness CLI  : MISSING or wrong version',
+          ...harness.candidates.map(candidate => `                 ${candidate.version
+            ? `@deepseek-ai/dsh@${candidate.version}: ` : ''}${candidate.reason} (${candidate.root})`),
+          ...(harness.candidates.length === 0 ? [`                 ${harness.reason}`] : []),
+        ];
     const lines = [
       `DeepSeek Harness ACP v${pkg.version}`,
       '',
@@ -83,9 +96,7 @@ export function runCliCommand(args, cliUrl) {
       '',
       'Checks:',
       `  Node runtime : ${node.version}${node.bundled ? ' (bundled)' : ''} - ${nodeOk ? 'OK' : 'UNSUPPORTED (requires Node ^24.22.3 || >=26.13.1)'}`,
-      harness.ok
-        ? `  Harness CLI  : @deepseek-ai/dsh@${DSH_VERSION} - OK (${harness.root})`
-        : `  Harness CLI  : MISSING or wrong version (${harness.reason})`,
+      ...harnessLines,
     ];
     if (!harness.ok) {
       lines.push(`                 Install with: npm install -g @deepseek-ai/dsh@${DSH_VERSION}`);

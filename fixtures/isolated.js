@@ -43,6 +43,9 @@ export function environment({ dir, home, temp = dir, mode = 'read-only' }) {
     // Nothing listens here, so a request to another computer fails. Harness
     // never uses a proxy for loopback.
     HTTP_PROXY: 'http://127.0.0.1:9', HTTPS_PROXY: 'http://127.0.0.1:9',
+    // The Harness canary in CI tests builds outside the supported range. This
+    // switch names no route, home or credential, so it may pass through.
+    ...(process.env.DSH_ACP_ALLOW_UNTESTED_DSH === '1' && { DSH_ACP_ALLOW_UNTESTED_DSH: '1' }),
   };
   for (const [name, value] of Object.entries(env)) assert.ok(value, 'Missing ' + name);
   return env;

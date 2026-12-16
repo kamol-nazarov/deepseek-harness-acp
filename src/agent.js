@@ -6,7 +6,8 @@ import { createV2 } from './v2/agent.js';
 import pkg from '../package.json' with { type: 'json' };
 import { Harness, MODEL } from './harness.js';
 import { Turn } from './turn.js';
-import { DSH_VERSION, installation } from './installation.js';
+import { DSH_VERSION, InstallationError, installation } from './installation.js';
+import { log } from './log.js';
 
 const configOptions = [{
   id: 'model', category: 'model', type: 'select', name: 'Model',
@@ -26,7 +27,8 @@ function createV1() {
 
   app.onRequest('initialize', ({ params }) => {
     if (params.protocolVersion < 1) throw RequestError.unsupportedProtocolVersion(params.protocolVersion, [1]);
-    try { manifest = installation(); } catch {
+    try { manifest = installation(); } catch (error) {
+      if (error instanceof InstallationError) throw new RequestError(-32603, error.message);
       throw new RequestError(-32603, 'Install @deepseek-ai/dsh@' + DSH_VERSION + ' globally or set DSH_ACP_ROOT.');
     }
     return {
@@ -88,6 +90,7 @@ function createV1() {
       try {
         await harness.run(turn, content);
       } catch (error) {
+        log.error('session/turn-failed', error, { sessionId, protocol: 1 });
         await retire();
         // Such as a billing route that the user has not approved. Other errors stay private.
         if (error instanceof RequestError && !turn.signal.aborted) throw error;

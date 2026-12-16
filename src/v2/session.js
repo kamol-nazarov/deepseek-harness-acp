@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { RequestError } from '@agentclientprotocol/sdk';
 import { Harness } from '../harness.js';
+import { log } from '../log.js';
 import { configOptions, defaults, select } from './config.js';
 import { contentLayout, hasImages, materializeContent, prepareContent, refusedImage, requireVision } from './content.js';
 import { formsSupported } from './questions.js';
@@ -76,13 +77,15 @@ export class Session {
     try {
       this.#index().save(this);
       this.#recorded = true;
-    } catch {
+    } catch (error) {
+      log.error('session/storage-failed', error, { sessionId: this.sessionId });
       if (!this.#recorded) throw RequestError.internalError();
       this.#warnStorage();
     }
   }
 
-  #warnStorage() {
+  #warnStorage(error) {
+    if (error) log.error('session/storage-failed', error, { sessionId: this.sessionId });
     if (this.#storageWarning) return;
     this.#storageWarning = true;
     this.#send({ sessionUpdate: 'notice', severity: 'error',
@@ -200,6 +203,7 @@ export class Session {
     try {
       await this.#open(setup);
     } catch (error) {
+      log.error('session/open-failed', error, { sessionId: this.sessionId });
       await this.#retire();
       if (error instanceof RequestError) throw error;
       throw new RequestError(-32603, 'Harness could not open this session. Check its installation and model configuration.');
@@ -224,7 +228,10 @@ export class Session {
       if (title === this.title) return;
       Object.assign(this, { title, titledAt });
       if (this.#recorded) this.#index().save(this);
-    } catch { /* A title never blocks a prompt. */ }
+    } catch (error) {
+      // A title never blocks a prompt.
+      log.warn('session/title-sync-failed', { sessionId: this.sessionId, error });
+    }
   }
 
   // Runs `work` after all earlier changes. A failure that a close caused
@@ -254,6 +261,7 @@ export class Session {
         this.#missing = await worker.configure({}, { servers: setup.servers,
           directories: setup.additionalDirectories, systemPrompt: setup.systemPrompt });
       } catch (error) {
+        log.error('session/setup-failed', error, { sessionId: this.sessionId });
         // Harness refused the system prompt and kept the earlier setup.
         if (error instanceof RequestError) throw error;
         // Anything else may have changed part of it, such as granted roots. A
@@ -272,7 +280,7 @@ export class Session {
     this.additionalDirectories = setup.additionalDirectories;
     if (moved && this.#recorded) {
       // Not activity, so the session keeps its place in the list.
-      try { this.#index().save(this); } catch { this.#warnStorage(); }
+      try { this.#index().save(this); } catch (error) { this.#warnStorage(error); }
     }
   }
 
@@ -355,6 +363,7 @@ export class Session {
           else await worker.configure({ [configId]: value });
         }
         catch (error) {
+          log.error('session/configure-failed', error, { sessionId: this.sessionId, configId });
           // A worker that did not answer is in an unknown state. Start a new one.
           if (!error?.reported || configId === 'permissions') await this.#retire();
           if (configId === 'permissions') throw RequestError.invalidRequest(undefined,
@@ -447,11 +456,11 @@ export class Session {
       this.transcript.showTeam(this.config.teamwork, true);
     }
     try { this.#index().remember(this.sessionId, item.key, messageId, contentLayout(item.content)); }
-    catch {
+    catch (error) {
       // Once inserted, even a storage failure cannot turn success into an
       // unanswered prompt or a duplicate tool invocation on this connection.
       if (item.key != null) this.#unwritten.set(item.key, messageId);
-      this.#warnStorage();
+      this.#warnStorage(error);
     }
   }
 
@@ -532,6 +541,7 @@ export class Session {
       if (submitted && signal.aborted && this.config.teamwork) await this.#retire();
     }
     if (failure && !(failure instanceof RequestError)) {
+      log.error('session/turn-failed', failure, { sessionId: this.sessionId });
       // Harness refuses a damaged picture before inserting anything. Its worker can go on.
       const refused = !item.inserted && refusedImage(failure);
       if (refused) failure = refused;

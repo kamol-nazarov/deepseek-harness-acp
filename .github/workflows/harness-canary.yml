@@ -1,0 +1,69 @@
+name: Harness canary
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: npm dist-tag of @deepseek-ai/dsh to test
+        required: false
+        default: next
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    name: Harness canary (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        shell: bash
+        run: npm ci
+      - name: Install Harness from dist-tag
+        id: harness
+        shell: bash
+        env:
+          DIST_TAG: ${{ github.event.inputs.dist_tag }}
+        run: |
+          TAG="${DIST_TAG:-next}"
+          npm install -g "@deepseek-ai/dsh@$TAG"
+          ROOT="$(npm root -g)"
+          INSTALLED="$(node -e "const { readFileSync } = require('node:fs'); const { join } = require('node:path'); console.log(JSON.parse(readFileSync(join(process.argv[1], '@deepseek-ai', 'dsh', 'package.json'), 'utf8')).version);" "$ROOT")"
+          TESTED="$(node --input-type=module -e "import { DSH_VERSION } from './src/installation.js'; console.log(DSH_VERSION);")"
+          echo "installed=$INSTALLED" >> "$GITHUB_OUTPUT"
+          echo "tested=$TESTED" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Harness canary (${TAG})"
+            echo ""
+            echo "| | Version |"
+            echo "| --- | --- |"
+            echo "| Installed | \`$INSTALLED\` |"
+            echo "| Tested (\`DSH_VERSION\`) | \`$TESTED\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Skip tests when the canary is the tested version
+        if: steps.harness.outputs.installed == steps.harness.outputs.tested
+        shell: bash
+        run: |
+          {
+            echo ""
+            echo "Installed Harness matches the tested version; skipping tests."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Test untested Harness
+        if: steps.harness.outputs.installed != steps.harness.outputs.tested
+        shell: bash
+        env:
+          DSH_ACP_ALLOW_UNTESTED_DSH: '1'
+        run: npm test

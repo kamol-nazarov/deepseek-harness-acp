@@ -26,7 +26,7 @@ The adapter negotiates [ACP v2 preview](https://agentclientprotocol.com/protocol
 ### Prerequisites
 
 - **Node.js `^24.22.3 || >=26.13.1`** — on Windows x64, a local Node `24.24.0` runtime is installed automatically via `optionalDependencies`, even if your global Node is older.
-- **DeepSeek Harness `0.3.0-rc.2`** — exact pinned version so internal Harness plugin contracts stay verified.
+- **DeepSeek Harness `0.3.0-rc.2` or any later `0.3.x` build** — tested against `0.3.0-rc.2`; the adapter verifies internal Harness package contracts at startup (set `DSH_ACP_ALLOW_UNTESTED_DSH=1` to try another release).
 
 ### 1. Install DeepSeek Harness and the adapter
 
@@ -104,9 +104,13 @@ Optional environment settings (configured in T3 under the provider's **Environme
 | Variable | Effect |
 | --- | --- |
 | `DSH_ACP_ROOT` | Absolute path to `@deepseek-ai/dsh`'s package folder (only needed for a custom global npm prefix). |
+| `DSH_ACP_ALLOW_UNTESTED_DSH=1` | Allows an `@deepseek-ai/dsh` version outside the supported `0.3.x` range (the package contract check still runs). |
 | `DSH_ACP_WHISPER_MODEL` | Absolute path to a local `whisper.cpp` model for [audio transcription](docs/audio.md). |
 | `DSH_ACP_ALLOW_API_KEY=1` | Allows billing the API key saved in Harness after a DeepSeek account has been used. |
 | `DSH_ACP_ACCOUNT_AUTH=1` | Exposes `auth/login` and `auth/logout` over ACP for clients that support URL prompts. |
+| `DSH_ACP_LOG` | Absolute path to an opt-in, redacted diagnostics log (see [Troubleshooting](docs/troubleshooting.md)). Off by default. |
+
+If something fails, run `deepseek-harness-acp --doctor` (or `node src/cli.js --doctor` from a source checkout). It checks Node, Harness, sign-in, worker startup, audio and logging without opening a session or calling the model.
 
 ---
 
@@ -120,6 +124,7 @@ All detailed guides live in [`docs/`](docs/README.md):
 | [User Guide](docs/guide.md) | Permissions, Agent teamwork, plan mode, questions, attachments, extra folders, system prompts, titles/deletion, cancellation, billing safeguards, and T3 client notes |
 | [Audio Guide](docs/audio.md) | Offline voice transcription with `whisper.cpp` or Windows speech recognition, model hashes, formats, limits, errors, and privacy |
 | [Architecture & Protocol](docs/architecture.md) | ACP v2 vs. v1 coverage matrix, internal components (router, workers, SQLite index, locks, MCP), and test/verification overview |
+| [Troubleshooting](docs/troubleshooting.md) | Opt-in diagnostics log (`DSH_ACP_LOG`), `--doctor` checks, and what to attach to an issue |
 | [Changelog](CHANGELOG.md) | Release history (`v0.0.100`) |
 | [Contributing](CONTRIBUTING.md) | Local development setup, offline test isolation, and PR guidelines |
 

@@ -27,6 +27,7 @@ test('CLI flags print version, help, T3 config and reject unknown arguments', as
 
   const help = await run(process.execPath, [cli, '--help'], { windowsHide: true });
   assert.match(help.stdout, /--print-config/);
+  assert.match(help.stdout, /--doctor/);
   assert.equal(help.stderr, '');
 
   const config = await run(process.execPath, [cli, '--print-config'], { windowsHide: true });
@@ -34,6 +35,7 @@ test('CLI flags print version, help, T3 config and reject unknown arguments', as
   assert.match(config.stdout, /Display Name\s*:\s*DeepSeek Harness/);
   assert.match(config.stdout, /Executable\s*:\s*.+/);
   assert.match(config.stdout, /Arguments\s*:\s*.+cli\.js/);
+  assert.match(config.stdout, /Harness CLI\s*:\s*@deepseek-ai\/dsh@\S+\s+-\s+OK/);
   assert.equal(config.stderr, '');
 
   await assert.rejects(

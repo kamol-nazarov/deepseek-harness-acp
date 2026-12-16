@@ -40,9 +40,10 @@ The adapter registers all 14 v2 requests and the `session/cancel` notification d
 
 ### Entry Point & Protocol Routing
 
-- [`src/cli.js`](../src/cli.js) — Entry point. When invoked with no arguments, connects newline-delimited JSON-RPC over stdio (64 MiB wire frame ceiling so oversized prompts receive structured `-32602` errors instead of dropping the connection). When invoked with CLI flags (`--print-config`, `--version`, `--help`), delegates to [`src/cli-info.js`](../src/cli-info.js).
+- [`src/cli.js`](../src/cli.js) — Entry point. When invoked with no arguments, connects newline-delimited JSON-RPC over stdio (64 MiB wire frame ceiling so oversized prompts receive structured `-32602` errors instead of dropping the connection). When invoked with CLI flags (`--print-config`, `--version`, `--help`), delegates to [`src/cli-info.js`](../src/cli-info.js); `--doctor` runs the read-only health checks in [`src/doctor.js`](../src/doctor.js).
+- [`src/log.js`](../src/log.js) — Opt-in JSON Lines diagnostics log (`DSH_ACP_LOG`). Off by default, never writes to stdout, redacts credential-like strings and fields, rotates at 5 MiB. Workers inherit it and also pipe their stderr there, so generic client errors keep a private, local explanation.
 - [`src/agent.js`](../src/agent.js) — Uses `@agentclientprotocol/sdk`'s `agentProtocolRouter` to route v2 clients to [`src/v2/agent.js`](../src/v2/agent.js) and v1 clients to the built-in v1 handler.
-- [`src/installation.js`](../src/installation.js) — Resolves the globally installed `@deepseek-ai/dsh@0.3.0-rc.2` (or `DSH_ACP_ROOT`) and refuses mismatched versions so internal Harness SDK/plugin contracts stay verified.
+- [`src/installation.js`](../src/installation.js) — Resolves the globally installed `@deepseek-ai/dsh` (or `DSH_ACP_ROOT`), accepts `0.3.0-rc.2` through `0.3.x` (or any build with `DSH_ACP_ALLOW_UNTESTED_DSH=1`), verifies that the adapter's internal Harness packages resolve from that install, and reports specific client-safe errors when no candidate qualifies.
 
 ### Workers, Events & Replay
 
@@ -69,7 +70,7 @@ The adapter registers all 14 v2 requests and the `session/cancel` notification d
 
 ### Automated Offline Suite
 
-The repository ships with **221 automated tests** across 25 test files (`test/*.test.js`), executed through [`scripts/offline-tests.js`](../scripts/offline-tests.js):
+The repository ships with **235 automated tests** across 30 test files (`test/*.test.js`), executed through [`scripts/offline-tests.js`](../scripts/offline-tests.js):
 
 - **Strict isolation:** Every test process runs in a disposable Harness home (`~/.cache/deepseek-harness-acp-tests` on Windows, `/var/tmp` on Unix) with all live DeepSeek routes disabled and a non-routable proxy set, ensuring zero accidental network requests, credit spend, or personal profile mutation.
 - **Real Harness plugins + scripted models:** Exercises actual Harness SDK plugins, file edits/diffs, PowerShell/shell execution and cancellation, loopback HTTP and local stdio MCP servers, SQLite index migrations and concurrent ownership locks, billing guards, teamwork delegation, interactive questions, and local audio transcription.

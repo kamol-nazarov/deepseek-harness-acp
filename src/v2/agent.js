@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { AgentApp, RequestError } from '@agentclientprotocol/sdk/experimental/v2';
 import pkg from '../../package.json' with { type: 'json' };
-import { DSH_VERSION, installation } from '../installation.js';
+import { DSH_VERSION, InstallationError, installation } from '../installation.js';
 import { directory, fullyQualified } from '../input.js';
+import { log } from '../log.js';
 import { registerAdmin } from './admin.js';
 import { createAuth } from './auth.js';
 import { mcpEntries } from './config.js';
@@ -55,13 +56,16 @@ export function createV2() {
     }
     catch (error) {
       if (error instanceof RequestError) throw error;
+      // The opt-in log keeps what the client must not see.
+      log.error('rpc/handler-failed', error, { method, sessionId: context.params?.sessionId });
       throw RequestError.internalError();
     }
   });
 
   app.onConnect(connection => { client = connection.client; });
   handle('initialize', ({ params }) => {
-    try { manifest = installation(); } catch {
+    try { manifest = installation(); } catch (error) {
+      if (error instanceof InstallationError) throw new RequestError(-32603, error.message);
       throw new RequestError(-32603, 'Install @deepseek-ai/dsh@' + DSH_VERSION + ' globally or set DSH_ACP_ROOT.');
     }
     const { auth, authMethods } = account.initialize(manifest, params.capabilities);
