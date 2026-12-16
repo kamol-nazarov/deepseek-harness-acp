@@ -2,7 +2,7 @@
 
 # DeepSeek Harness ACP
 
-[![Release](https://img.shields.io/badge/release-v0.0.100-0891b2)](https://github.com/kamol-nazarov/deepseek-harness-acp/releases/tag/v0.0.100)
+[![Release](https://img.shields.io/badge/release-v0.0.101-0891b2)](https://github.com/kamol-nazarov/deepseek-harness-acp/releases/tag/v0.0.101)
 [![Protocol](https://img.shields.io/badge/ACP-v2%20preview%20%2B%20v1-0891b2)](https://agentclientprotocol.com/protocol/v2/initialization)
 [![DeepSeek Harness](https://img.shields.io/badge/dsh-0.3.0--rc.2-0891b2)](https://www.npmjs.com/package/@deepseek-ai/dsh)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -35,13 +35,13 @@ The adapter negotiates [ACP v2 preview](https://agentclientprotocol.com/protocol
 macOS / Linux:
 
 ```bash
-npm install -g @deepseek-ai/dsh@0.3.0-rc.2 https://github.com/kamol-nazarov/deepseek-harness-acp/releases/download/v0.0.100/deepseek-harness-acp-0.0.100.tgz
+npm install -g @deepseek-ai/dsh@0.3.0-rc.2 https://github.com/kamol-nazarov/deepseek-harness-acp/releases/download/v0.0.101/deepseek-harness-acp-0.0.101.tgz
 ```
 
 Windows (PowerShell):
 
 ```powershell
-npm.cmd install -g @deepseek-ai/dsh@0.3.0-rc.2 https://github.com/kamol-nazarov/deepseek-harness-acp/releases/download/v0.0.100/deepseek-harness-acp-0.0.100.tgz
+npm.cmd install -g @deepseek-ai/dsh@0.3.0-rc.2 https://github.com/kamol-nazarov/deepseek-harness-acp/releases/download/v0.0.101/deepseek-harness-acp-0.0.101.tgz
 ```
 
 **Option B — Clone from source**
@@ -125,7 +125,7 @@ All detailed guides live in [`docs/`](docs/README.md):
 | [Audio Guide](docs/audio.md) | Offline voice transcription with `whisper.cpp` or Windows speech recognition, model hashes, formats, limits, errors, and privacy |
 | [Architecture & Protocol](docs/architecture.md) | ACP v2 vs. v1 coverage matrix, internal components (router, workers, SQLite index, locks, MCP), and test/verification overview |
 | [Troubleshooting](docs/troubleshooting.md) | Opt-in diagnostics log (`DSH_ACP_LOG`), `--doctor` checks, and what to attach to an issue |
-| [Changelog](CHANGELOG.md) | Release history (`v0.0.100`) |
+| [Changelog](CHANGELOG.md) | Release history (`v0.0.101`) |
 | [Contributing](CONTRIBUTING.md) | Local development setup, offline test isolation, and PR guidelines |
 
 ---

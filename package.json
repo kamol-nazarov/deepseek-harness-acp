@@ -1,6 +1,6 @@
 {
   "name": "deepseek-harness-acp",
-  "version": "0.0.100",
+  "version": "0.0.101",
   "description": "Local ACP v2 and v1 stdio agent for DeepSeek Harness in T3 Code",
   "license": "MIT",
   "author": "kamol-nazarov",

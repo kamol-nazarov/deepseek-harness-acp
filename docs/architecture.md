@@ -2,7 +2,7 @@
 
 # Architecture & ACP Protocol Reference
 
-Technical overview of **DeepSeek Harness ACP** (`v0.0.100`), its ACP v2/v1 protocol surface, internal modules, and offline verification suite.
+Technical overview of **DeepSeek Harness ACP** (`v0.0.101`), its ACP v2/v1 protocol surface, internal modules, and offline verification suite.
 
 ## Contents
 

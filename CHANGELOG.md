@@ -2,7 +2,7 @@
 
 All notable changes to **DeepSeek Harness ACP** are documented in this file.
 
-## [Unreleased]
+## [0.0.101] - 2026-12-16
 
 ### Added
 
@@ -19,6 +19,7 @@ All notable changes to **DeepSeek Harness ACP** are documented in this file.
 ### Fixed
 
 - A Windows-only test flake where rewriting the test credentials file failed with `EPERM` while the status helper still had it open.
+- The offline test suite now passes on macOS and Linux (owner-only test credentials, resolved `/var/tmp` paths) and on Windows checkouts that sit on a different drive from the user profile.
 
 ## [0.0.100] - 2026-12-14
 

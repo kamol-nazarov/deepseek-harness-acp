@@ -35,7 +35,7 @@ To turn logging off again, remove the row or start a new thread without the vari
 Each line is one JSON object:
 
 ```json
-{"time":"2026-01-01T12:00:00.000Z","pid":12345,"level":"info","event":"adapter/start","version":"0.0.100","node":"v24.24.0","platform":"win32","arch":"x64"}
+{"time":"2026-01-01T12:00:00.000Z","pid":12345,"level":"info","event":"adapter/start","version":"0.0.101","node":"v24.24.0","platform":"win32","arch":"x64"}
 ```
 
 Logged events include:
